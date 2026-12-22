@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body class="phone">
+<div class="leaves" aria-hidden="true"></div>
+<header><img src="logo.png" alt="" onerror="this.remove()"><h1>SORT IT. COUNT IT!</h1><p>Bahçeşehir College · BK Speak Up · Green City</p></header>
+<main class="card"><form id="login"><label>Email<input id="e" type="email" required></label><label>Password<input id="pw" type="password" required></label><button>Sign in</button></form>
+<div id="panel" hidden><p id="info"></p><button id="toggle"></button><label>Participation goal<input id="g" type="number" min="1"></label><button id="save">Save goal</button>
+<div id="qr"></div><button id="dqr">Download QR code</button><a href="dashboard.html" target="_blank">Open live screen</a><button id="csv">Download results (CSV)</button>
+<label>Type RESET to delete all answers<input id="r"></label><button id="reset" class="danger">Delete all answers</button><button id="out">Sign out</button></div><p id="m" role="status"></p></main>
+<footer>Created by Mehmet Karataş</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="config.js"></script><script>
+
+let st;
+const say=t=>$("#m").textContent=t, ok=r=>{if(r.error){say("Failed: "+r.error.message);throw r.error}return r.data};
+async function load(){const {data:{session}}=await db.auth.getSession();if(!session)return;
+ if(!ok(await db.rpc("is_admin")))return say("This account is not an administrator.");
+ $("#login").hidden=true;$("#panel").hidden=false;st=ok(await db.rpc("get_stats"));
+ $("#info").textContent=`Survey is ${st.open?"OPEN":"CLOSED"} · ${Object.values(st.counts).reduce((a,b)=>a+b,0)} answers`;
+ $("#toggle").textContent=st.open?"Close survey":"Open survey";$("#g").value=st.goal;
+ if(!$("#qr").firstChild)new QRCode($("#qr"),{text:new URL("./",location.href).href,width:220,height:220})}
+const set=async v=>{ok(await db.from("settings").update(v).eq("id",1));say("Saved.");load()};
+$("#login").onsubmit=async e=>{e.preventDefault();ok(await db.auth.signInWithPassword({email:$("#e").value,password:$("#pw").value}));say("");load()};
+$("#toggle").onclick=()=>set({is_open:!st.open});$("#save").onclick=()=>set({goal:+$("#g").value});
+const dl=(href,name)=>{const a=document.createElement("a");a.href=href;a.download=name;a.click()};
+$("#dqr").onclick=()=>dl($("#qr canvas").toDataURL(),"qr-code.png");
+$("#csv").onclick=async()=>{let rows=[],d;do{d=ok(await db.from("responses").select("parent_name,student_name,class_name,waste,created_at").order("id").range(rows.length,rows.length+999));rows.push(...d)}while(d.length===1000);
+ const q=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
+ const text=[["Parent","Student","Class","Choice","Time"],...rows.map(r=>[r.parent_name,r.student_name,r.class_name,TYPES.find(t=>t[0]===r.waste)[1],new Date(r.created_at).toLocaleString("tr-TR")])].map(r=>r.map(q).join(";")).join("\n");
+ dl(URL.createObjectURL(new Blob(["\ufeff"+text],{type:"text/csv"})),"results.csv")};
+$("#reset").onclick=async()=>{if($("#r").value!=="RESET")return say("Type RESET first.");ok(await db.rpc("reset_survey"));$("#r").value="";say("All answers deleted.");load()};
+$("#out").onclick=async()=>{await db.auth.signOut();location.reload()};
+load();
+</script></body></html>

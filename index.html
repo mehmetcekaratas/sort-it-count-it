@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sort It. Count It!</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body class="phone">
+<div class="leaves" aria-hidden="true"></div>
+<header><img src="logo.png" alt="" onerror="this.remove()"><h1>SORT IT. COUNT IT!</h1><p>Bahçeşehir College · BK Speak Up · Green City</p></header>
+<main class="card"><form id="f">
+<label>Parent’s full name<input id="p" required minlength="3" maxlength="80" autocomplete="name"></label>
+<label>Student’s full name<input id="s" required minlength="3" maxlength="80"></label>
+<label>Student’s class<input id="c" required maxlength="20" placeholder="e.g. 3-A"></label>
+<fieldset><legend>Which type of waste does your household send for recycling most often?</legend><div id="o"></div></fieldset>
+<p class="small">Names are seen only by the school’s administrator, are never shown on screen, and are deleted after the exhibition.</p>
+<label class="opt"><input type="checkbox" required> I have read this and agree.</label>
+<button id="b">Count My Choice!</button></form><p id="m" role="status"></p></main>
+<footer>Created by Mehmet Karataş</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script><script>
+
+$("#o").innerHTML=TYPES.map(t=>`<label class="opt"><input type="radio" name="w" value="${t[0]}" required> <span>${t[2]}</span> ${t[1]}</label>`).join("");
+let device, voted;
+try{device=localStorage.device||(localStorage.device=crypto.randomUUID());voted=localStorage.voted}catch(e){device=crypto.randomUUID()}
+const done=t=>{$("#f").hidden=true;$("#m").textContent=t};
+db.rpc("get_stats").then(({data,error})=>{if(error)return $("#m").textContent="Cannot connect. Check your internet and reload.";if(voted==data.round)done("✅ Your family has already answered. Thank you!");else if(!data.open)done("The survey is closed.")});
+$("#f").onsubmit=async e=>{e.preventDefault();const b=$("#b");b.disabled=true;$("#m").textContent="Sending…";
+ const {data,error}=await db.rpc("submit_response",{p:$("#p").value,s:$("#s").value,c:$("#c").value,w:$("[name=w]:checked").value,d:device});
+ if(!error){try{localStorage.voted=data}catch(e){}done("🎉 Thank you! Your choice has been counted.")}
+ else if(error.code==="23505")done("This phone has already answered.");
+ else if(error.message.includes("CLOSED"))done("The survey is closed.");
+ else{b.disabled=false;$("#m").textContent="Not saved. Check your internet and your answers, then try again."}};
+</script></body></html>

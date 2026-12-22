@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live Results</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body class="tv">
+<div class="leaves" aria-hidden="true"></div>
+<header><img src="logo.png" alt="" onerror="this.remove()"><h1>SORT IT. COUNT IT!</h1><p>Bahçeşehir College · BK Speak Up · Green City</p></header>
+<main class="board"><section class="card"><div id="chart"></div></section>
+<aside class="card"><div><b id="total">0</b>families joined</div><div>Top choice<strong id="top">Waiting…</strong></div>
+<div><progress id="pr" max="100" value="0"></progress><span id="goal"></span></div><div id="qr"></div><span>Scan to join!</span><span id="net" role="status"></span></aside></main>
+<footer>Created by Mehmet Karataş</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="config.js"></script><script>
+
+new QRCode($("#qr"),{text:new URL("./",location.href).href,width:180,height:180});
+$("#chart").innerHTML=TYPES.map(t=>`<div class="col"><em id="v-${t[0]}">0</em><div class="track"><i id="h-${t[0]}" style="background:${t[3]}"></i></div><span>${t[2]}<br>${t[1]}</span></div>`).join("");
+let last=null;
+function burst(){for(let i=0;i<28;i++){const l=document.createElement("span");l.className="fall";l.textContent=["🍃","♻️","🌿"][i%3];l.style.left=Math.random()*100+"vw";l.style.animationDelay=Math.random()+"s";document.body.append(l);setTimeout(()=>l.remove(),4000)}}
+async function tick(){
+ const {data,error}=await db.rpc("get_stats");
+ $("#net").textContent=error?"Reconnecting…":"";
+ if(!error){const c=data.counts,n=Object.values(c).reduce((a,b)=>a+b,0),max=Math.max(0,...Object.values(c));
+  TYPES.forEach(([k])=>{const v=c[k]||0,p=n?Math.round(v/n*100):0;$("#v-"+k).textContent=`${v} · ${p}%`;$("#h-"+k).style.height=p+"%"});
+  $("#total").textContent=n;$("#top").textContent=max?TYPES.filter(t=>c[t[0]]===max).map(t=>t[1]).join(" + "):"Waiting…";
+  $("#pr").value=Math.min(100,n/data.goal*100);$("#goal").textContent=`${n} of ${data.goal} families`;
+  if(last!==null&&n>last)burst();last=n}
+ setTimeout(tick,2000)}
+tick();
+</script></body></html>
